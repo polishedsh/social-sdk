@@ -225,9 +225,10 @@ export const youtubeDataApi: Guide = {
             <li>Build a map keyed by <code>item.id</code> from all three responses. Look up each
               ID in the original order. You should get 100 matches and one gap at 51.</li>
           </ol>
-          <p>A gap alone doesn't explain why the video was unavailable. To test the rest of
-            your integration without using quota, follow the
-            <a href="/docs/getting-started/mock-quickstart">mock quickstart</a>.</p>
+          <p>A gap alone doesn't explain why the video was unavailable. To try a live lookup,
+            use the <a href="#first-request">API key example below</a>. The
+            <a href="/docs/getting-started/mock-quickstart">mock quickstart</a> tests publishing
+            to a simulated X account. It doesn't simulate YouTube responses.</p>
 
           <h2 id="first-request">Your first request</h2>
           <p>
