@@ -57,7 +57,7 @@ export const youtubeDataApi: Guide = {
   heading: "The YouTube Data API, explained",
   lede: "The YouTube Data API v3 is Google's REST API for YouTube data: videos, channels, playlists, search, comments, captions, and subscriptions, all under <code>/youtube/v3/</code> on <code>www.googleapis.com</code>. Reading public video metadata and search results needs only an API key from a Google Cloud project with the API enabled; caption methods need OAuth even for public videos. Anything private to a user, and every insert, update, or delete, needs OAuth 2.0. Each project gets a default daily quota of 10,000 units for most methods, where a read usually costs 1 unit and a write 50, plus separate default allowances of 100 <code>search.list</code> calls, 100 <code>videos.insert</code> calls, and 10,000 <code>videos.batchGetStats</code> calls. To stay under it, read statistics with <code>videos.batchGetStats</code>, put up to 50 video IDs in each call, and list a channel's uploads playlist instead of searching.",
   published: "2026-11-09",
-  updated: "2026-12-03",
+  updated: "2026-12-28",
   content: `
           <h2 id="what-it-covers">What the API covers</h2>
           <p>
@@ -213,6 +213,21 @@ export const youtubeDataApi: Guide = {
             approve increases for the specific methods you use (<a href="${revisionHistory}">revision
             history</a>).
           </p>
+
+          <h2 id="match-batched-videos">How do you match 101 video IDs to three responses?</h2>
+          <p>Match each video by <code>item.id</code> so a missing result leaves a gap in the right place.</p>
+          <ol>
+            <li>Split 101 distinct IDs into batches of 50, 50 and 1. Send each batch in a
+              <code>videos.list</code> request with <code>part=id</code>.</li>
+            <li>Test your join offline. Label the videos 1 through 101, leave 51 out of the second
+              response and reverse the remaining rows in that batch. Matching by position would
+              now put video 100 in slot 51.</li>
+            <li>Build a map keyed by <code>item.id</code> from all three responses. Look up each
+              ID in the original order. You should get 100 matches and one gap at 51.</li>
+          </ol>
+          <p>A gap alone doesn't explain why the video was unavailable. To test the rest of
+            your integration without using quota, follow the
+            <a href="/docs/getting-started/mock-quickstart">mock quickstart</a>.</p>
 
           <h2 id="first-request">Your first request</h2>
           <p>
