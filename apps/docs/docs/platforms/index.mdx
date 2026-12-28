@@ -239,9 +239,9 @@ Use this page to choose a platform adapter before you read its setup guide. The 
 | Instagram              | Images, video, carousels                    | Posts, feeds, profiles where declared | Not exposed     | Post and account          |
 | LinkedIn               | Text, images, multi-image, video, documents | Posts, feeds                          | Not exposed     | Post and account          |
 | Facebook               | Text, links, photos, video, Reels           | Page posts, comments                  | Not exposed     | Post, Page, reports       |
-| Pinterest (unreleased) | Images, video, carousels                    | Account, boards                       | Not exposed     | Not exposed               |
+| Pinterest (from 0.7.0) | Images, video, carousels                    | Account, boards                       | Not exposed     | Not exposed               |
 
-Pinterest is in the repository but not yet in a release: npm 0.6.0 has no `./pinterest` export. The other eight adapters ship in 0.6.0.
+Social SDK 0.7.0 includes all nine direct adapters. Import the Pinterest adapter from `@opencoredev/social-sdk/pinterest`.
 
 "Not exposed" means the normalized direct adapter does not expose that operation. "Where declared" means the selected adapter implements the corresponding `graph` or profile capability; it is not a promise that every account or platform supports every method. Native modules add typed platform-specific operations such as video uploads, reposts, profiles, captions, playlists, drafts, and approval-gated features; see the capability matrix for their exact status. Content limits, permissions, account rules, upload behavior, API versions, and processing states remain platform-specific; open the platform guide for those details. Managed backends may expose additional operations for the same platform through their own route.
 
@@ -276,8 +276,7 @@ The normalized table is intentionally compact. Search, where declared, returns p
     Publish and schedule Page posts, photos, videos, and Reels with a Page access token.
   </Card>
   <Card title="Pinterest" href="/platforms/pinterest">
-    Create image, carousel, and video Pins on a board, with a sandbox host for Trial apps. Not in
-    npm 0.6.0 yet.
+    Create image, carousel, and video Pins on a board, with a sandbox host for Trial apps.
   </Card>
 </CardGroup>
 
