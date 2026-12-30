@@ -39,10 +39,10 @@ function selectAccount<P extends Platform>(platform: P): ConnectedAccountRef<P> 
   });
 }
 
-const account = selectAccount("x");
-const youtubeAccount = selectAccount("youtube");
 const at = new Date(Date.now() + 7 * 86_400_000).toISOString();
 ```
+
+This setup lists your Buffer channels without posting. You can run the X text example without connecting YouTube, or the YouTube video example without connecting X. If `selectAccount` finds no matching channel, it throws before the SDK sends a post.
 
 A Buffer API key acts for the Buffer account that created it and can read every organization on that account. Pass `organizationId` when you want the adapter to query only one organization. Connected channels are Buffer records; your application must map them to tenants before any write.
 
@@ -53,6 +53,7 @@ The adapter lists channels, publishes now, at `schedule.at`, or into the channel
 Omit `schedule` to send `mode: shareNow`. Set a future `schedule.at` to send `mode: customScheduled` with that UTC timestamp. Both paths use `schedulingType: automatic` unless you choose reminder publishing below. With neither `schedule.at` nor `shareMode`, the post shares now. To use the channel's posting schedule instead, omit `schedule` and set the `shareMode` option: `addToQueue` takes the next free slot after the posts already queued, and `shareNext` puts the post at the front of the queue. A queued post returns `scheduled`. `shareMode` and `schedule.at` cannot be combined.
 
 ```ts
+const account = selectAccount("x");
 const result = await social.posts.publish(
   {
     targets: [{ account }],
@@ -62,6 +63,8 @@ const result = await social.posts.publish(
   { authorization },
 );
 ```
+
+This asks Buffer to schedule the X post for seven days after you set `at`. If you only need `account` for a later example, run just the first line.
 
 These options work on every Buffer target:
 
@@ -91,8 +94,11 @@ Buffer rejects custom video thumbnail images. To pick the cover frame of a singl
 
 An image's `thumbnail`, at a public HTTPS URL, is sent as the image asset's `thumbnailUrl`, the static preview Buffer shows. For an animated image such as a GIF, the `animatedThumbnails` option sets `metadata.animatedThumbnail`, the animated preview: a list of `{ imageIndex, url }`, one per image. Buffer's image metadata requires `altText`, so the adapter sends an empty `altText` when the image has none. A video `thumbnail` is rejected (`media.thumbnail_unsupported`) because Buffer rejects video assets that set `thumbnailUrl`; use `thumbnailOffset` instead.
 
+The next example requests immediate publication on YouTube. Replace the sample URL with a public URL for your video.
+
 ```ts
-const scheduled = await social.posts.publish(
+const youtubeAccount = selectAccount("youtube");
+const videoResult = await social.posts.publish(
   {
     targets: [
       {
