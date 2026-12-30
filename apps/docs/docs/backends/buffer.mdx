@@ -15,18 +15,15 @@ import {
   createSocial,
   connectedAccountRef,
   type ConnectedAccountRef,
-  type DeliveryOutcome,
+  type AdapterOperationContext,
   type Platform,
 } from "@opencoredev/social-sdk";
 import { buffer } from "@opencoredev/social-sdk/cloud/buffer";
 
 // Get tenantId from your authenticated server session and enforce account grants.
 const authorization = { tenantId: "tenant-from-session" };
-const social = createSocial({
-  backend: buffer({
-    apiKey: process.env.BUFFER_API_KEY!,
-  }),
-});
+const adapter = buffer({ apiKey: process.env.BUFFER_API_KEY! });
+const social = createSocial({ backend: adapter });
 const accounts = await social.accounts.list({ backend: "default", authorization });
 
 function selectAccount<P extends Platform>(platform: P): ConnectedAccountRef<P> {
@@ -40,6 +37,12 @@ function selectAccount<P extends Platform>(platform: P): ConnectedAccountRef<P> 
 }
 
 const at = new Date(Date.now() + 7 * 86_400_000).toISOString();
+const context: AdapterOperationContext = {
+  backendInstance: "default",
+  correlationId: crypto.randomUUID(),
+  retryBudget: { maxAttempts: 1, maxElapsedMs: 30_000 },
+  authorization,
+};
 ```
 
 This setup lists your Buffer channels without posting. You can run the X text example without connecting YouTube, or the YouTube video example without connecting X. If `selectAccount` finds no matching channel, it throws before the SDK sends a post.
@@ -64,7 +67,7 @@ const result = await social.posts.publish(
 );
 ```
 
-This asks Buffer to schedule the X post for seven days after you set `at`. If you only need `account` for a later example, run just the first line.
+This asks Buffer to schedule the X post for `at`, which the setup sets to seven days from now.
 
 These options work on every Buffer target:
 
@@ -167,7 +170,7 @@ await social.posts.publish(
   {
     targets: [
       {
-        account,
+        account: selectAccount("mastodon"),
         options: {
           shareMode: "addToQueue",
           thread: [{ text: "2/ What changed" }, { text: "3/ Try it today" }],
@@ -261,7 +264,7 @@ GraphQL usually returns HTTP 200. Non-recoverable failures arrive in `errors` wi
 
 ```ts
 const report = await social.analytics.getReport(
-  account,
+  selectAccount("youtube"), // Use selectAccount("x") for an X channel.
   { from: "2026-07-01", to: "2026-09-30", metrics: ["postCount", "reactions", "engagementRate"] },
   { authorization },
 );
@@ -290,16 +293,8 @@ Pinterest, Mastodon, and Google Business Profile channels are listed and publish
 | `native.listTeamMembers({ organizationId? or account?, search?, limit?, cursor? }, context)` | `selectableTeamMembers` (experimental) | Team members you may offer in a picker, such as for mentions in Notes: all members of an organization, or those who can read Notes on one channel. Each has `id`, `name`, `urn` (use it as a mention's `serviceEntityId`), and `isLocked`. `search` matches name or email; the adapter does not read emails. Buffer sorts by display name, so a renamed member can appear twice across pages.                                                                                                                                                                                                                                                                                                                              |
 
 ```ts
-import type { AdapterOperationContext } from "@opencoredev/social-sdk";
-
-const context: AdapterOperationContext = {
-  backendInstance: "default",
-  correlationId: crypto.randomUUID(),
-  retryBudget: { maxAttempts: 1, maxElapsedMs: 30_000 },
-  authorization,
-};
-const adapter = buffer({ apiKey: process.env.BUFFER_API_KEY! });
-const [limit] = await adapter.native.dailyPostingLimits([account], { at }, context);
+const channel = selectAccount("youtube"); // Use selectAccount("x") for an X channel.
+const [limit] = await adapter.native.dailyPostingLimits([channel], { at }, context);
 
 if (limit?.isAtLimit) throw new Error("This channel is at its daily posting limit.");
 ```
@@ -311,8 +306,7 @@ if (limit?.isAtLimit) throw new Error("This channel is at its daily posting limi
 The only host is `api` (`https://api.buffer.com`).
 
 ```ts
-const native = buffer({ apiKey }).native;
-const response = await native.request(
+const response = await adapter.native.request(
   {
     method: "POST",
     path: "/",
