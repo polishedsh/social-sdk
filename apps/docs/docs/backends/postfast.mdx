@@ -8,16 +8,20 @@ seo:
 
 [PostFast](https://postfa.st/docs?utm_source=social-sdk&utm_medium=sponsor&utm_campaign=hosted-backend) is an optional managed backend. It holds the connected accounts in your PostFast workspace and publishes posts at the time you schedule. PostFast sponsors Social SDK; the adapter follows PostFast's public API the same way the other hosted adapters follow theirs.
 
+Set `POSTFAST_API_KEY` on your server. The key belongs to one PostFast workspace. The adapter sends it in the `pf-api-key` header.
+
+```package-install
+@opencoredev/social-sdk
+```
+
 ```ts
 import { readFile } from "node:fs/promises";
 import {
   createSocial,
   connectedAccountRef,
-  platformPostRef,
   type AdapterOperationContext,
   type BackendPostRef,
   type ConnectedAccountRef,
-  type ConversationRef,
   type DeliveryOutcome,
   type Platform,
 } from "@opencoredev/social-sdk";
@@ -25,44 +29,45 @@ import { postfast } from "@opencoredev/social-sdk/cloud/postfast";
 
 // Get tenantId from your authenticated server session and enforce account grants.
 const authorization = { tenantId: "tenant-from-session" };
-const social = createSocial({
-  backend: postfast({
-    apiKey: process.env.POSTFAST_API_KEY!,
-  }),
-});
-const accounts = await social.accounts.list({ backend: "default", authorization });
+const backend = postfast({ apiKey: process.env.POSTFAST_API_KEY! });
+const social = createSocial({ backend });
+const operation: AdapterOperationContext = {
+  backendInstance: "default",
+  correlationId: crypto.randomUUID(),
+  retryBudget: { maxAttempts: 1, maxElapsedMs: 30_000 },
+  authorization,
+};
 
-function selectAccount<P extends Platform>(platform: P): ConnectedAccountRef<P> {
-  const match = accounts.items.find((item) => item.ref.platform === platform);
-  if (!match) throw new Error(`Connect a ${platform} account first.`);
-  return connectedAccountRef({
-    backend: match.ref.backend,
-    platform,
-    accountId: match.ref.accountId,
-  });
+async function selectAccount<P extends Platform>(platform: P): Promise<ConnectedAccountRef<P>> {
+  const accounts = social.accounts.iterate({ backend: "default", authorization });
+  for await (const { ref, status } of accounts) {
+    if (ref.platform === platform && status === "connected") {
+      return connectedAccountRef({ backend: ref.backend, platform, accountId: ref.accountId });
+    }
+  }
+  throw new Error(`No connected ${platform} account found.`);
 }
 
-const account = selectAccount("x");
-const youtubeAccount = selectAccount("youtube");
-const tiktokAccount = selectAccount("tiktok");
 const at = new Date(Date.now() + 7 * 86_400_000).toISOString();
-const video = new Blob([await readFile("./assets/product-demo.mp4")]);
 ```
 
-The API key belongs to one PostFast workspace. Keep it on your server; the adapter sends it in the `pf-api-key` header.
+The setup makes no requests. The text example needs only an X account. The [video example](#media) uses YouTube and reads a local MP4.
+
+Use a demo workspace for these examples. `selectAccount` checks [account pages](/reference/pagination) for the first connected account on the requested platform. If it finds none, it throws before submitting a post. In a shared workspace, select the specific account your user has permission to use.
 
 ## Every post is scheduled
 
 PostFast's API has no publish-now call. Each target needs a future `schedule.at` within one year. The adapter checks relative to its configured clock in preparation and publication; preparation reports `schedule.required`, `schedule.past` or `schedule.horizon` otherwise:
 
 ```ts
+const account = await selectAccount("x");
 const result = await social.posts.publish(
   {
     targets: [{ account }],
     content: { text: "Launching next week." },
     schedule: { at },
   },
-  { authorization: { tenantId: "tenant-from-session" } },
+  { authorization },
 );
 ```
 
@@ -76,14 +81,17 @@ The native `submitPost({ account, content, options?, schedule?, submission })` c
 - `{ kind: "approval" }` sends `status: "SCHEDULED"` with `approvalStatus: "PENDING_APPROVAL"` and needs a future `schedule.at`. It publishes only after someone approves it in PostFast.
 
 ```ts
-const native = postfast({ apiKey: process.env.POSTFAST_API_KEY! }).native;
-const draft = await native.submitPost(
-  { account, content: { text: "Draft for review" }, submission: { kind: "draft" } },
-  context,
+const draft = await backend.native.submitPost(
+  {
+    account: await selectAccount("x"),
+    content: { text: "Draft for review" },
+    submission: { kind: "draft" },
+  },
+  operation,
 );
 ```
 
-The remaining examples pass `authorization` the same way. Related server helpers are in `examples/snippets/backend-postfast.ts`.
+The draft example uses the operation context from the setup. Related server helpers are in `examples/snippets/backend-postfast.ts`.
 
 ## Poll for status
 
@@ -131,6 +139,8 @@ A video's `thumbnail`, given as a JPEG or PNG `Blob` with its `type` set, is upl
 Pass a `Blob` in the post, or upload it first with `media.upload` and publish the returned reference. The reference resolves through the adapter's `mediaStore`, which is in memory by default, so upload and publish with the same adapter instance or configure a shared store.
 
 ```ts
+const youtubeAccount = await selectAccount("youtube");
+const video = new Blob([await readFile("./assets/product-demo.mp4")]);
 const media = await social.media.upload(
   {
     kind: "video",
@@ -316,18 +326,17 @@ await adapter.native.assignInboxConversation(
 
 ## Raw requests
 
-`adapter.native.request(input, context)` sends one request to a PostFast endpoint the SDK does not wrap, with the `pf-api-key` header.
+`backend.native.request(input, operation)` sends one request to a PostFast endpoint with the `pf-api-key` header. The example uses the backend and operation context from the setup.
 
 The only host is `api` (`https://api.postfa.st`).
 
 ```ts
-const native = postfast({ apiKey }).native;
-const response = await native.request(
+const response = await backend.native.request(
   { method: "GET", path: "/social-media/my-social-accounts" },
-  context,
+  operation,
 );
 
-if (response.responseType === "json") console.log(response.status, response.body);
+console.log(response.status);
 ```
 
 `path` is relative to the base URL and starts with `/`; put parameters in `query`. Before any request, the adapter rejects absolute URLs, `//` paths, `..` segments, encoded separators, and `?` or `#` in the path. It also rejects credential and framing headers such as `Authorization`, `Cookie` and `Content-Type`, plus `pf-api-key`. It does not follow redirects. A body has a `kind` of `json`, `text`, `bytes`, `form` or `urlencoded`, and its kind sets `Content-Type`; `text` and `bytes` also take a `contentType`. Set `responseType` to `"text"` or `"bytes"` for a body that is not JSON. Response bodies are capped at 2 MiB, and `maxResponseBytes` raises the cap to at most 16 MiB. The result has `status`, `responseType`, `body` and lowercase `headers`. Name extra headers in `responseHeaders`; `set-cookie` is never returned. A non-2xx response rejects with a `SocialError`.
