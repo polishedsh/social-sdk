@@ -324,7 +324,9 @@ const outcome = await social.posts.getDelivery(delivery);
 
 ### Schedule and cancel
 
-This example schedules a Page post for 24 hours from now and immediately cancels it if Facebook confirms the schedule.
+Run this on a test Page. The example schedules a post 24 hours ahead and tries to cancel it immediately.
+
+If the outcome is `unknown` or `cancelScheduled` throws, the post may still go live. Use `native.listScheduledPosts({ account, context })` to find the demo post by its message and scheduled time, then pass its full `id` as `postId` to `native.deletePost({ account, postId, context })` before it publishes.
 
 ```ts
 const scheduled = await social.posts.publish({
@@ -369,7 +371,7 @@ await native.updatePost({ account, postId: "PAGE_ID_POST_ID", pinned: true, cont
 await native.updatePost({ account, postId: "PAGE_ID_POST_ID", isAiGenerated: true, context });
 await native.updatePost({
   account,
-  postId: "SCHEDULED_POST_ID",
+  postId: "PAGE_ID_SCHEDULED_POST_ID",
   scheduleAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
   context,
 });
