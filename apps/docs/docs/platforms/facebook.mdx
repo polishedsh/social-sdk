@@ -324,11 +324,13 @@ const outcome = await social.posts.getDelivery(delivery);
 
 ### Schedule and cancel
 
+This example schedules a Page post for 24 hours from now and immediately cancels it if Facebook confirms the schedule.
+
 ```ts
 const scheduled = await social.posts.publish({
   targets: [{ account }],
   content: { text: "Doors open tomorrow." },
-  schedule: { at: "2026-11-01T09:00:00Z" },
+  schedule: { at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() },
 });
 
 const outcome = scheduled.outcomes[0];
@@ -367,8 +369,8 @@ await native.updatePost({ account, postId: "PAGE_ID_POST_ID", pinned: true, cont
 await native.updatePost({ account, postId: "PAGE_ID_POST_ID", isAiGenerated: true, context });
 await native.updatePost({
   account,
-  postId: "PAGE_ID_POST_ID",
-  scheduleAt: "2026-12-01T09:00:00Z",
+  postId: "SCHEDULED_POST_ID",
+  scheduleAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
   context,
 });
 ```
@@ -427,10 +429,9 @@ await native.endLiveVideo({ account, liveVideoId: live.id, context });
 const planned = await native.createLiveVideo({
   account,
   status: "SCHEDULED_UNPUBLISHED",
-  startAt: "2026-12-01T18:00:00Z",
+  startAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
   title: "Holiday launch",
   enableBackupIngest: true,
-  crosspostingActions: [{ pageId: "PARTNER_PAGE_ID", action: "enable_crossposting" }],
   context,
 });
 await native.updateLiveVideo({
@@ -806,7 +807,7 @@ await native.sendUtilityTemplate({
 await native.updateCallSettings({ account, iconEnabled: true, ringTarget: "PARTNERS", context });
 ```
 
-Utility messages are approved templates for transactional updates, such as shipping, appointments, or account alerts, that you may send outside the 24-hour window. `native.createUtilityTemplate` submits a template to `POST /{page-id}/message_templates` with `category: "UTILITY"`, a `name` (lowercase letters, digits, and underscores), a `language`, and `components` (`HEADER`, `BODY`, and `BUTTONS` in Meta's shape, with example values); set `parameterFormat: "NAMED"` for `{{order_id}}`-style placeholders. Meta reviews it and returns `status` such as `PENDING` or `APPROVED`; the `messenger_template_status_update` webhook reports changes. `native.listMessageTemplates` reads the Page's templates, filtered by `name`, `status`, or `language`. `native.sendUtilityTemplate` sends an approved template with `messaging_type: "UTILITY"` and `message.template` (`name`, `language.code`, and `header` and `body` text parameters, with `parameterName` for named ones). Parameters may not contain `#`, `$`, or `%`, and utility messages must not contain marketing. All of this needs the `page_utility_messaging` permission.
+Utility messages are approved templates for transactional updates, such as shipping, appointments, or account alerts, that you may send outside the 24-hour window. `native.createUtilityTemplate` submits a template to `POST /{page-id}/message_templates` with `category: "UTILITY"`, a `name` (lowercase letters, digits, and `_`), a `language`, and `components` (`HEADER`, `BODY`, and `BUTTONS` in Meta's shape, with example values); set `parameterFormat: "NAMED"` for `{{order_id}}`-style placeholders. Meta reviews it and returns `status` such as `PENDING` or `APPROVED`; the `messenger_template_status_update` webhook reports changes. `native.listMessageTemplates` reads the Page's templates, filtered by `name`, `status`, or `language`. `native.sendUtilityTemplate` sends an approved template with `messaging_type: "UTILITY"` and `message.template` (`name`, `language.code`, and `header` and `body` text parameters, with `parameterName` for named ones). Parameters may not contain `#`, `$`, or `%`, and utility messages must not contain marketing. All of this needs the `page_utility_messaging` permission.
 
 The Messenger Calling API is in limited release: it works only for Pages in the countries Meta lists, after Meta enables `messenger_api_calling` for the Page. `native.getCallSettings` reads `call_hours` and `call_routing` from `GET /{page-id}/messenger_call_settings`. `native.updateCallSettings` shows or hides the call icon (`icon_enabled`), replaces weekly `call_hours` (an IANA `timezoneId` and per-day `openTime` and `closeTime` in `hhmm`; omitted days are closed), and sets inbound routing with `call_routing.ring_target` (`META` for Meta's inboxes, `PARTNERS` for apps subscribed to the calls webhook). Placing and answering calls is listed under [Not supported](#not-supported).
 
